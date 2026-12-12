@@ -1,9 +1,10 @@
 import { CategoryId, siteConfig, StockStatus } from '../../../config/siteConfig';
 import { getLazyDb } from '../../../firebase';
-import type { ProductItem } from '../../../types';
+import type { LiveSiteSettings, ProductItem } from '../../../types';
 import {
   clampString,
   makeShortActorId,
+  sanitizeHttpsUrl,
   sanitizeSlug,
   VALID_CATEGORIES,
   VALID_STOCK_STATUSES,
@@ -125,7 +126,11 @@ export function buildPublicProductWriteData(
     category,
     images: (product.images || []).map((u) => clampString(u, 500)).filter(Boolean).slice(0, 6),
     note: clampString(product.note, 220),
+    noteMl: clampString(product.noteMl, 220),
     description: clampString(product.description, 1200),
+    descriptionMl: clampString(product.descriptionMl, 1200),
+    mediaCredit: clampString(product.mediaCredit, 120),
+    mediaCreditMl: clampString(product.mediaCreditMl, 120),
     price: clampOptionalInt(product.price, 0, 1000000),
     stockStatus,
     // Public doc exposes quantity ONLY when showQuantity is enabled; internal stock lives in /productPrivate
@@ -145,5 +150,24 @@ export function buildPrivateProductWriteData(product: ProductItem, actorUid: str
     quantity: clampOptionalInt(product.quantity, 0, 100000),
     manualStockOverride: Boolean(product.manualStockOverride),
     updatedByUid: makeShortActorId(actorUid),
+  };
+}
+
+export function buildSiteSettingsWriteData(settings: LiveSiteSettings, catalogInitialized: boolean) {
+  return {
+    catalogInitialized,
+    fullAddress: clampString(settings.fullAddress, 300),
+    openingHours: clampString(settings.openingHours, 160),
+    aboutParagraph: clampString(settings.aboutParagraph, 1200),
+    shippingDetails: clampString(settings.shippingDetails, 600),
+    typicalReplyTime: clampString(settings.typicalReplyTime, 80),
+    whatsappNumber: clampString(settings.whatsappNumber, 24),
+    youtubeUrl: sanitizeHttpsUrl(settings.youtubeUrl, 300) ?? '',
+    facebookUrl: sanitizeHttpsUrl(settings.facebookUrl, 300) ?? '',
+    instagramUrl: sanitizeHttpsUrl(settings.instagramUrl, 300) ?? '',
+    mapsUrl: sanitizeHttpsUrl(settings.mapsUrl, 300) ?? '',
+    heroLine1: clampString(settings.heroLine1 || 'LIVE', 32),
+    heroLine2: clampString(settings.heroLine2 || 'COLOUR', 32),
+    heroLine3: clampString(settings.heroLine3 || 'FARM', 32),
   };
 }

@@ -23,6 +23,8 @@ import {
   Timestamp,
   where,
 } from 'firebase/firestore';
+import { buildPublicProductWriteData } from './src/components/admin/hooks/adminKit';
+import { buildSampleDraftProduct, SAMPLE_STOCK_ITEMS } from './src/components/admin/sampleStock';
 
 const PROJECT_ID = 'midhula-farm-hut-rules-test';
 const OWNER_UID = 'owner-uid-1';
@@ -559,5 +561,20 @@ describe('Midhula Farm Hut — Firestore & Storage Security Rules (S02 / S03 / S
       verifier.canAccessStorage('products/public/bad.svg', 'write', ownerAuth, { size: 1024, contentType: 'image/svg+xml' }),
       false,
     );
+  });
+
+  it('19. Sample Stock: allows owner to save all 3 hidden drafts and keeps them hidden from unauthenticated storefront reads', async () => {
+    for (let i = 0; i < SAMPLE_STOCK_ITEMS.length; i += 1) {
+      const spec = SAMPLE_STOCK_ITEMS[i];
+      const draft = buildSampleDraftProduct(spec, i + 1, i + 1);
+      const payload = {
+        ...buildPublicProductWriteData(draft, OWNER_UID),
+        createdAt: verifier.nowMs,
+        updatedAt: verifier.nowMs,
+      };
+      assert.equal(verifier.canWriteProduct(spec.slug, payload, ownerAuth), true, `owner can write ${spec.slug}`);
+      assert.equal(verifier.canGet('products', spec.slug, null), false, `public cannot read hidden draft ${spec.slug}`);
+      assert.equal(verifier.canGet('products', spec.slug, ownerAuth), true, `owner can read hidden draft ${spec.slug}`);
+    }
   });
 });

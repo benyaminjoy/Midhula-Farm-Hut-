@@ -13,12 +13,14 @@ import { useActivityLogger } from './hooks/useActivity';
 import { useAdminAuth } from './hooks/useAdminAuth';
 import { useProducts } from './hooks/useProducts';
 import { useSettings } from './hooks/useSettings';
+import type { SampleStockSummary } from './sampleStock';
 
 export type {
   ActivityAction,
   ActivityRecord,
   AdminInviteRecord,
   AdminUserRecord,
+  SampleStockSummary,
 };
 
 interface AdminFirebaseContextValue {
@@ -53,6 +55,7 @@ interface AdminFirebaseContextValue {
   deleteProduct: (productId: string, cleanupImages?: boolean) => Promise<ProductItem | null>;
   cleanupDeletedProductImages: (images: string[]) => Promise<void>;
   seedDefaultProducts: () => Promise<number>;
+  seedSampleStock: () => Promise<SampleStockSummary>;
   uploadProductImage: (slug: string, file: File, onProgress?: (pct: number) => void) => Promise<string>;
   saveSiteSettings: (settings: LiveSiteSettings) => Promise<void>;
 }
@@ -65,6 +68,7 @@ export const AdminFirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const settings = useSettings(logActivity);
   const products = useProducts(
     auth.user?.uid,
+    auth.authReady && auth.isAdmin,
     settings.catalogInitialized,
     settings.cloudSettingsRef,
     logActivity
@@ -92,6 +96,7 @@ export const AdminFirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteProduct: products.deleteProduct,
       cleanupDeletedProductImages: products.cleanupDeletedProductImages,
       seedDefaultProducts: products.seedDefaultProducts,
+      seedSampleStock: () => products.seedSampleStock(auth.isBootstrappedAdmin),
       uploadProductImage: products.uploadProductImage,
       saveSiteSettings: settings.saveSiteSettings,
     }),

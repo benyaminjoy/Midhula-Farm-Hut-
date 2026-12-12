@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Fish, History, LogOut, RotateCcw, Settings, Users } from 'lucide-react';
 import { siteConfig, StockStatus } from '../../config/siteConfig';
 import type { ProductItem } from '../../types';
-import { formatRelativeTime } from '../../utils/catalogData';
+import { DEFAULT_PRODUCTS, formatRelativeTime, sanitizeSlug } from '../../utils/catalogData';
 import { resolveResponsiveImage } from '../../utils/responsiveImage';
 import { AdminActivityTab } from './AdminActivityTab';
 import { AdminLoadingGate, AdminSignedOutGate, AdminUnauthorizedGate } from './AdminAuthGate';
@@ -12,6 +12,7 @@ import { AdminProductModal } from './AdminProductModal';
 import { AdminSettingsTab } from './AdminSettingsTab';
 import { AdminStats, AdminStatsStrip } from './AdminStatsStrip';
 import { AdminTeamTab } from './AdminTeamTab';
+import type { SampleStockSummary } from './sampleStock';
 
 interface AdminPageProps {
   onBackToStore: () => void;
@@ -163,6 +164,8 @@ function useAdminCatalogActions(notify: (msg: string) => void, onError: (msg: st
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [addingSampleStock, setAddingSampleStock] = useState(false);
+  const [sampleStockResult, setSampleStockResult] = useState<SampleStockSummary | null>(null);
   const [undoDeletedItem, setUndoDeletedItem] = useState<ProductItem | null>(null);
   const undoTimerRef = useRef<number | null>(null);
 
@@ -173,6 +176,16 @@ function useAdminCatalogActions(notify: (msg: string) => void, onError: (msg: st
       onError(err instanceof Error ? err.message : fallbackMsg);
     }
   };
+
+  const handleAddSampleStock = () => safeRun(async () => {
+    if (addingSampleStock) return;
+    setAddingSampleStock(true);
+    try {
+      const summary = await fb.seedSampleStock();
+      setSampleStockResult(summary);
+      notify(`Sample stock: ${summary.addedCount} added, ${summary.skippedCount} skipped, ${summary.failedCount} failed`);
+    } finally { setAddingSampleStock(false); }
+  }, 'Could not add sample stock.');
 
   const handleDelete = (item: ProductItem) =>
     safeRun(async () => {
@@ -201,8 +214,13 @@ function useAdminCatalogActions(notify: (msg: string) => void, onError: (msg: st
     }, 'Could not restore deleted variety.');
 
   return {
-    selectedIds, setSelectedIds, confirmDeleteId, setConfirmDeleteId, confirmBulkDelete, setConfirmBulkDelete, seeding, undoDeletedItem, safeRun,
-    handleSeed: () => safeRun(async () => { setSeeding(true); try { notify(`Synced ${await fb.seedDefaultProducts()} default varieties to Firestore.`); } finally { setSeeding(false); } }, 'Could not sync starter catalog.'),
+    selectedIds, setSelectedIds, confirmDeleteId, setConfirmDeleteId, confirmBulkDelete, setConfirmBulkDelete,
+    seeding, addingSampleStock, sampleStockResult, setSampleStockResult, undoDeletedItem, safeRun,
+    handleSeed: () => safeRun(async () => {
+      setSeeding(true);
+      try { const added = await fb.seedDefaultProducts(); notify(added > 0 ? `Synced ${added} demo ${added === 1 ? 'variety' : 'varieties'} to Firestore` : 'All demo varieties are already in Firestore'); } finally { setSeeding(false); }
+    }, 'Could not sync demo varieties.'),
+    handleAddSampleStock,
     handleSaveProduct: async (item: ProductItem, isNew: boolean) => { await fb.saveProduct(item, isNew); notify(isNew ? `Added "${item.name}" to live store.` : `Updated "${item.name}".`); },
     handleQuickStock: (item: ProductItem, nextStatus: StockStatus) => safeRun(async () => { await fb.quickUpdateStockStatus(item.id, nextStatus, true); notify(`Updated "${item.name}" to ${nextStatus.replace('_', ' ')}.`); }, 'Could not update stock status.'),
     handleQuickQty: (item: ProductItem, raw: string) => safeRun(async () => {
@@ -258,6 +276,11 @@ const AdminPageContent: React.FC<AdminPageProps> = ({ onBackToStore }) => {
   const orderedAllIds = useMemo(() => [...fb.allProductsAdmin].sort((a, b) => (a.featuredRank || 999) - (b.featuredRank || 999)).map((p) => p.id), [fb.allProductsAdmin]);
   const isFiltered = search.trim() !== '' || categoryFilter !== 'all' || stockFilter !== 'all' || visibilityFilter !== 'all';
   const filteredProducts = useMemo(() => filterAndSortCatalog(fb.allProductsAdmin, search, categoryFilter, stockFilter, visibilityFilter), [fb.allProductsAdmin, search, categoryFilter, stockFilter, visibilityFilter]);
+  const missingDemoCount = useMemo(() => {
+    const slugs = new Set(fb.allProductsAdmin.map((p) => sanitizeSlug(p.slug || p.id)));
+    const names = new Set(fb.allProductsAdmin.map((p) => p.name.trim().toLowerCase()));
+    return DEFAULT_PRODUCTS.filter((d) => !slugs.has(sanitizeSlug(d.slug || d.id)) && !names.has(d.name.trim().toLowerCase())).length;
+  }, [fb.allProductsAdmin]);
   const allVisibleSelected = filteredProducts.length > 0 && filteredProducts.every((p) => actions.selectedIds.includes(p.id));
 
   if (!fb.authReady) return <AdminLoadingGate />;
@@ -273,11 +296,14 @@ const AdminPageContent: React.FC<AdminPageProps> = ({ onBackToStore }) => {
         <AdminTabStrip activeTab={activeTab} isBootstrappedAdmin={fb.isBootstrappedAdmin} onSelect={setActiveTab} />
         {activeTab === 'catalog' ? (
           <AdminCatalogTab
-            filteredProducts={filteredProducts} isFiltered={isFiltered} catalogInitialized={fb.catalogInitialized} productsFromCloud={fb.productsFromCloud} seeding={actions.seeding}
+            filteredProducts={filteredProducts} isFiltered={isFiltered} isOwner={fb.isBootstrappedAdmin}
+            catalogInitialized={fb.catalogInitialized} productsFromCloud={fb.productsFromCloud} missingDemoCount={missingDemoCount}
+            seeding={actions.seeding} addingSampleStock={actions.addingSampleStock} sampleStockResult={actions.sampleStockResult}
             search={search} categoryFilter={categoryFilter} stockFilter={stockFilter} visibilityFilter={visibilityFilter}
             selectedIds={actions.selectedIds} allVisibleSelected={allVisibleSelected} confirmDeleteId={actions.confirmDeleteId} confirmBulkDelete={actions.confirmBulkDelete}
             onSearchChange={setSearch} onCategoryChange={setCategoryFilter} onStockFilterChange={setStockFilter} onVisibilityChange={setVisibilityFilter}
-            onSeed={() => void actions.handleSeed()} onAddNew={() => { setIsCreatingNew(true); setEditingProduct({ ...EMPTY_NEW_PRODUCT, featuredRank: fb.allProductsAdmin.length + 1, addedOrder: Date.now() }); }}
+            onSeed={() => void actions.handleSeed()} onAddSampleStock={() => void actions.handleAddSampleStock()} onDismissSampleResult={() => actions.setSampleStockResult(null)}
+            onAddNew={() => { setIsCreatingNew(true); setEditingProduct({ ...EMPTY_NEW_PRODUCT, featuredRank: fb.allProductsAdmin.length + 1, addedOrder: Date.now() }); }}
             onToggleSelectAll={() => actions.setSelectedIds(allVisibleSelected ? actions.selectedIds.filter((id) => !filteredProducts.some((p) => p.id === id)) : Array.from(new Set([...actions.selectedIds, ...filteredProducts.map((p) => p.id)])))}
             onToggleSelect={(id) => actions.setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]))}
             onBulkAction={(a) => void actions.handleBulkAction(a)} onConfirmBulkDeleteChange={actions.setConfirmBulkDelete}

@@ -18,8 +18,9 @@
     "lint": "eslint . && tsc --noEmit && npm run check:copy",
     "test:physics": "tsx --test src/components/betta/physics.test.ts",
     "test:cart": "tsx --test src/utils/whatsappCart.test.ts",
+    "test:sample": "tsx --test src/components/admin/sampleStock.test.ts",
     "test:rules": "tsx --test firestore.rules.test.ts",
-    "test": "npm run test:physics && npm run test:cart && npm run test:rules",
+    "test": "npm run test:physics && npm run test:cart && npm run test:sample && npm run test:rules",
     "verify:release": "node scripts/verify-release.mjs"
   },
   "dependencies": {

@@ -159,14 +159,22 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode; isAdminRout
 
   const isOfflineFallback = sync.isBrowserOffline || sync.catalogRefreshFailed;
 
+  const isCloudCatalogInitialized = Boolean(
+    !isOfflineFallback && sync.cloudSettings?.catalogInitialized && sync.cloudProducts !== null,
+  );
+
   const hasLiveCloudCatalog = Boolean(
-    !isOfflineFallback && sync.cloudProducts && sync.cloudProducts.length > 0,
+    !isOfflineFallback && (isCloudCatalogInitialized || (sync.cloudProducts && sync.cloudProducts.length > 0)),
   );
 
   const products = useMemo(() => {
-    const source = sync.cloudProducts && sync.cloudProducts.length > 0 ? sync.cloudProducts : DEFAULT_PRODUCTS;
+    const source = isCloudCatalogInitialized
+      ? (sync.cloudProducts ?? [])
+      : sync.cloudProducts && sync.cloudProducts.length > 0
+        ? sync.cloudProducts
+        : DEFAULT_PRODUCTS;
     return source.filter((p) => p.visible !== false);
-  }, [sync.cloudProducts]);
+  }, [isCloudCatalogInitialized, sync.cloudProducts]);
 
   const liveSettings = sync.cloudSettings ?? DEFAULT_SITE_SETTINGS;
   const lastStockUpdatedAt = useMemo(

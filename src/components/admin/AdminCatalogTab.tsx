@@ -1,15 +1,21 @@
 import React from 'react';
-import { CloudUpload, Plus, Search } from 'lucide-react';
+import { CloudUpload, PackagePlus, Plus, Search, X } from 'lucide-react';
 import { siteConfig, StockStatus } from '../../config/siteConfig';
 import type { ProductItem } from '../../types';
+import { DEFAULT_PRODUCTS } from '../../utils/catalogData';
 import { AdminProductRow } from './AdminProductRow';
+import type { SampleStockStatus, SampleStockSummary } from './sampleStock';
 
 export interface AdminCatalogTabProps {
   filteredProducts: ProductItem[];
   isFiltered: boolean;
+  isOwner: boolean;
   catalogInitialized: boolean;
   productsFromCloud: boolean;
+  missingDemoCount: number;
   seeding: boolean;
+  addingSampleStock: boolean;
+  sampleStockResult: SampleStockSummary | null;
   search: string;
   categoryFilter: string;
   stockFilter: string;
@@ -23,6 +29,8 @@ export interface AdminCatalogTabProps {
   onStockFilterChange: (val: string) => void;
   onVisibilityChange: (val: 'all' | 'visible' | 'hidden') => void;
   onSeed: () => void;
+  onAddSampleStock: () => void;
+  onDismissSampleResult: () => void;
   onAddNew: () => void;
   onToggleSelectAll: () => void;
   onToggleSelect: (id: string) => void;
@@ -39,9 +47,86 @@ export interface AdminCatalogTabProps {
   onConfirmDelete: (item: ProductItem) => void;
 }
 
+const SAMPLE_STATUS_BADGE: Record<SampleStockStatus, { label: string; style: string }> = {
+  added: {
+    label: 'Added',
+    style: 'border-[#3DBE6B]/60 bg-[#3DBE6B]/12 text-[#3DBE6B]',
+  },
+  skipped: {
+    label: 'Skipped',
+    style: 'border-[#FFA41B]/60 bg-[#FFA41B]/12 text-[#FFA41B]',
+  },
+  failed: {
+    label: 'Failed',
+    style: 'border-[#E0247F]/60 bg-[#E0247F]/12 text-[#E0247F]',
+  },
+};
+
+const SampleStockResultPanel: React.FC<{
+  summary: SampleStockSummary;
+  onDismiss: () => void;
+}> = ({ summary, onDismiss }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="rounded-[12px] border border-[#1E3330] bg-[#121F1C] p-4 space-y-3"
+  >
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <p className="text-[14px] font-semibold text-[#F4EFE6] m-0">Sample stock summary</p>
+        <p className="text-[12px] text-[#9DB0AA] mt-0.5 mb-0">
+          {summary.addedCount} added · {summary.skippedCount} skipped · {summary.failedCount} failed
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss sample stock summary"
+        className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-full border border-[#1E3330] text-[#9DB0AA] hover:border-[#FFA41B] hover:text-[#F4EFE6]"
+      >
+        <X size={14} />
+      </button>
+    </div>
+    <ul className="space-y-2 m-0 p-0 list-none">
+      {summary.rows.map((row) => {
+        const badge = SAMPLE_STATUS_BADGE[row.status];
+        return (
+          <li
+            key={row.slug}
+            className="rounded-[10px] border border-[#1E3330] bg-[#0A1412]/70 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-[#F4EFE6] m-0">
+                {row.name}
+                <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.06em] text-[#22C7D6]">
+                  {row.category}
+                </span>
+              </p>
+              <p className="text-[12px] text-[#9DB0AA] m-0 mt-0.5">
+                Qty {row.quantity} · ₹{row.price.toLocaleString('en-IN')} · {row.reason}
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold uppercase tracking-[0.06em] shrink-0 ${badge.style}`}
+            >
+              {badge.label}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+);
+
 const CatalogFilterToolbar: React.FC<
   Pick<
     AdminCatalogTabProps,
+    | 'isOwner'
+    | 'catalogInitialized'
+    | 'productsFromCloud'
+    | 'missingDemoCount'
+    | 'seeding'
+    | 'addingSampleStock'
     | 'search'
     | 'categoryFilter'
     | 'stockFilter'
@@ -50,6 +135,8 @@ const CatalogFilterToolbar: React.FC<
     | 'onCategoryChange'
     | 'onStockFilterChange'
     | 'onVisibilityChange'
+    | 'onSeed'
+    | 'onAddSampleStock'
     | 'onAddNew'
   >
 > = (props) => (
@@ -99,10 +186,34 @@ const CatalogFilterToolbar: React.FC<
         <option value="hidden">Hidden drafts</option>
       </select>
     </div>
-    <button type="button" onClick={props.onAddNew} className="btn-pill btn-primary shrink-0">
-      <Plus size={16} />
-      <span>Add Variety</span>
-    </button>
+    <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {props.catalogInitialized && props.productsFromCloud && props.missingDemoCount > 0 && (
+        <button
+          type="button"
+          disabled={props.seeding}
+          onClick={props.onSeed}
+          className="btn-pill btn-outline shrink-0 disabled:opacity-60"
+        >
+          <CloudUpload size={15} />
+          <span>{props.seeding ? 'Adding demo varieties...' : `Add demo varieties (${props.missingDemoCount})`}</span>
+        </button>
+      )}
+      {props.isOwner && (
+        <button
+          type="button"
+          disabled={props.addingSampleStock}
+          onClick={props.onAddSampleStock}
+          className="btn-pill btn-outline shrink-0 disabled:opacity-60"
+        >
+          <PackagePlus size={15} />
+          <span>{props.addingSampleStock ? 'Adding sample stock...' : 'Add sample stock'}</span>
+        </button>
+      )}
+      <button type="button" onClick={props.onAddNew} className="btn-pill btn-primary shrink-0">
+        <Plus size={16} />
+        <span>Add Variety</span>
+      </button>
+    </div>
   </div>
 );
 
@@ -154,17 +265,23 @@ export const AdminCatalogTab: React.FC<AdminCatalogTabProps> = (props) => (
         <div>
           <p className="text-[15px] font-semibold text-[#F4EFE6] m-0">Initialize Live Cloud Catalog</p>
           <p className="text-[13px] text-[#9DB0AA] mt-1 mb-0">
-            Your store is currently displaying the 12 built-in starter varieties. Import them into Firestore in one click to switch to live cloud sync.
+            Your store is currently displaying the {DEFAULT_PRODUCTS.length} built-in demo varieties. Import them into Firestore in one click to switch to live cloud sync.
           </p>
         </div>
         <button type="button" disabled={props.seeding} onClick={props.onSeed} className="btn-pill btn-primary shrink-0 disabled:opacity-60">
           <CloudUpload size={15} />
-          <span>{props.seeding ? 'Syncing...' : 'Seed 12 Default Varieties'}</span>
+          <span>{props.seeding ? 'Syncing...' : `Seed ${DEFAULT_PRODUCTS.length} Demo Varieties`}</span>
         </button>
       </div>
     )}
 
     <CatalogFilterToolbar {...props} />
+    {props.sampleStockResult && (
+      <SampleStockResultPanel
+        summary={props.sampleStockResult}
+        onDismiss={props.onDismissSampleResult}
+      />
+    )}
     <BulkActionBar
       selectedCount={props.selectedIds.length}
       totalFiltered={props.filteredProducts.length}

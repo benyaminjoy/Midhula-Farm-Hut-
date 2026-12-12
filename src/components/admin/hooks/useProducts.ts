@@ -25,10 +25,16 @@ import {
 import {
   buildPrivateProductWriteData,
   buildPublicProductWriteData,
+  buildSiteSettingsWriteData,
   compressImageFile,
   getAdminFirestoreKit,
   isManagedStorageUrl,
 } from './adminKit';
+import {
+  ExistingVarietyRef,
+  SampleStockSummary,
+  seedSampleStockRows,
+} from '../sampleStock';
 
 type ActivityLogger = (entry: {
   productId: string;
@@ -73,14 +79,30 @@ async function runSeedDefaultProducts(
 ): Promise<number> {
   const kit = await getAdminFirestoreKit();
   let existingIds = new Set<string>();
+  let existingNames = new Set<string>();
   try {
     const existingSnap = await kit.getDocs(kit.query(kit.collection(kit.db, 'products'), kit.limit(PRODUCTS_QUERY_LIMIT)));
-    existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    existingIds = new Set(
+      existingSnap.docs.flatMap((d) => {
+        const data = d.data() as Record<string, unknown>;
+        const slug = typeof data.slug === 'string' && data.slug.trim() ? sanitizeSlug(data.slug) : '';
+        return slug ? [d.id.toLowerCase(), slug] : [d.id.toLowerCase()];
+      })
+    );
+    existingNames = new Set(
+      existingSnap.docs
+        .map((d) => String((d.data() as Record<string, unknown>).name || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'products');
   }
 
-  const toCreate = DEFAULT_PRODUCTS.filter((item) => !existingIds.has(sanitizeSlug(item.slug || item.id)));
+  const toCreate = DEFAULT_PRODUCTS.filter((item) => {
+    const slug = sanitizeSlug(item.slug || item.id);
+    const nameKey = item.name.trim().toLowerCase();
+    return !existingIds.has(slug) && !existingNames.has(nameKey);
+  });
   const batch = kit.writeBatch(kit.db);
   toCreate.forEach((item, idx) => {
     const slug = sanitizeSlug(item.slug || item.id);
@@ -95,12 +117,20 @@ async function runSeedDefaultProducts(
       updatedAt: kit.serverTimestamp(),
     });
   });
-  const baseSettings = cloudSettingsRef.current ?? DEFAULT_SITE_SETTINGS;
-  batch.set(kit.doc(kit.db, 'siteSettings', 'main'), { ...baseSettings, catalogInitialized: true, updatedAt: kit.serverTimestamp() });
+  if (!cloudSettingsRef.current?.catalogInitialized) {
+    const baseSettings = cloudSettingsRef.current ?? DEFAULT_SITE_SETTINGS;
+    batch.set(kit.doc(kit.db, 'siteSettings', 'main'), {
+      ...buildSiteSettingsWriteData(baseSettings, true),
+      updatedAt: kit.serverTimestamp(),
+    });
+  }
+  if (toCreate.length === 0 && cloudSettingsRef.current?.catalogInitialized) {
+    return 0;
+  }
   try {
     await batch.commit();
     if (toCreate.length > 0) {
-      void logActivity({ productId: 'catalog', productName: 'Starter Catalog', action: 'catalog_seeded', details: `Loaded ${toCreate.length} starter varieties into Firestore` });
+      void logActivity({ productId: 'catalog', productName: 'Demo Catalog', action: 'catalog_seeded', details: `Loaded ${toCreate.length} demo varieties into Firestore` });
     }
     return toCreate.length;
   } catch (error) {
@@ -108,8 +138,15 @@ async function runSeedDefaultProducts(
   }
 }
 
-async function runSaveProduct(deps: ProductOpDeps, product: ProductItem, isNew: boolean) {
-  await deps.ensureCatalogReady();
+async function runSaveProduct(
+  deps: ProductOpDeps,
+  product: ProductItem,
+  isNew: boolean,
+  options?: { skipDefaultSeed?: boolean }
+) {
+  if (!options?.skipDefaultSeed) {
+    await deps.ensureCatalogReady();
+  }
   const kit = await getAdminFirestoreKit();
   const productId = isNew ? sanitizeSlug(product.slug || product.name) : product.id;
   const publicPayload = buildPublicProductWriteData(product, deps.actorId);
@@ -133,6 +170,59 @@ async function runSaveProduct(deps: ProductOpDeps, product: ProductItem, isNew: 
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `products/${productId}`);
   }
+}
+
+async function fetchLiveProductRefs(): Promise<ExistingVarietyRef[]> {
+  const kit = await getAdminFirestoreKit();
+  try {
+    const snap = await kit.getDocs(kit.query(kit.collection(kit.db, 'products'), kit.limit(PRODUCTS_QUERY_LIMIT)));
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      return {
+        id: d.id,
+        slug: typeof data.slug === 'string' && data.slug.trim() ? data.slug : d.id,
+        name: typeof data.name === 'string' ? data.name : '',
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'products');
+  }
+}
+
+async function ensureCatalogInitializedFlag(
+  cloudSettingsRef: React.MutableRefObject<LiveSiteSettings | null>
+): Promise<void> {
+  if (cloudSettingsRef.current?.catalogInitialized) return;
+  try {
+    const kit = await getAdminFirestoreKit();
+    await kit.setDoc(kit.doc(kit.db, 'siteSettings', 'main'), {
+      ...buildSiteSettingsWriteData(cloudSettingsRef.current ?? DEFAULT_SITE_SETTINGS, true),
+      updatedAt: kit.serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'siteSettings/main');
+  }
+}
+
+async function runSeedSampleStock(
+  deps: ProductOpDeps,
+  isOwner: boolean
+): Promise<SampleStockSummary> {
+  const summary = await seedSampleStockRows({
+    isOwner,
+    fetchExistingProducts: fetchLiveProductRefs,
+    saveDraftProduct: (draft) => runSaveProduct(deps, draft, true, { skipDefaultSeed: true }),
+    markCatalogInitialized: () => ensureCatalogInitializedFlag(deps.cloudSettingsRef),
+  });
+  if (summary.addedCount > 0) {
+    void deps.logActivity({
+      productId: 'sample-stock',
+      productName: 'Sample Stock Drafts',
+      action: 'catalog_seeded',
+      details: `Sample stock: ${summary.addedCount} added, ${summary.skippedCount} skipped, ${summary.failedCount} failed`,
+    });
+  }
+  return summary;
 }
 
 async function runPatchProduct(
@@ -251,11 +341,16 @@ function mergePrivateProducts(
 }
 
 function useProductsSubscription(
+  enabled: boolean,
   cloudProductsRef: React.MutableRefObject<ProductItem[] | null>,
   setCloudProducts: React.Dispatch<React.SetStateAction<ProductItem[] | null>>,
   setProductsError: React.Dispatch<React.SetStateAction<string | null>>
 ) {
   useEffect(() => {
+    if (!enabled) {
+      setProductsError(null);
+      return;
+    }
     let cancelled = false;
     let unsubPublic: (() => void) | null = null;
     let unsubPrivate: (() => void) | null = null;
@@ -317,7 +412,7 @@ function useProductsSubscription(
       unsubPublic?.();
       unsubPrivate?.();
     };
-  }, [cloudProductsRef, setCloudProducts, setProductsError]);
+  }, [enabled, cloudProductsRef, setCloudProducts, setProductsError]);
 }
 
 function useProductMutations(deps: ProductOpDeps) {
@@ -390,6 +485,7 @@ function useProductMutations(deps: ProductOpDeps) {
 
 export function useProducts(
   userUid: string | null | undefined,
+  canReadAdminCatalog: boolean,
   catalogInitialized: boolean,
   cloudSettingsRef: React.MutableRefObject<LiveSiteSettings | null>,
   logActivity: ActivityLogger
@@ -398,9 +494,10 @@ export function useProducts(
   const [cloudProducts, setCloudProducts] = useState<ProductItem[] | null>(initialCached);
   const [productsError, setProductsError] = useState<string | null>(null);
   const cloudProductsRef = useRef<ProductItem[] | null>(initialCached);
+  const sampleSeedInFlightRef = useRef<Promise<SampleStockSummary> | null>(null);
   const actorId = clampString(userUid || 'admin', 64);
 
-  useProductsSubscription(cloudProductsRef, setCloudProducts, setProductsError);
+  useProductsSubscription(canReadAdminCatalog, cloudProductsRef, setCloudProducts, setProductsError);
 
   const seedDefaultProducts = useCallback(async () => {
     const count = await runSeedDefaultProducts(actorId, cloudSettingsRef, logActivity);
@@ -414,12 +511,7 @@ export function useProducts(
     if (!initialized && !hasCloud) {
       await seedDefaultProducts();
     } else if (!initialized && hasCloud) {
-      try {
-        const kit = await getAdminFirestoreKit();
-        await kit.setDoc(kit.doc(kit.db, 'siteSettings', 'main'), { ...(cloudSettingsRef.current ?? DEFAULT_SITE_SETTINGS), catalogInitialized: true, updatedAt: kit.serverTimestamp() });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'siteSettings/main');
-      }
+      await ensureCatalogInitializedFlag(cloudSettingsRef);
     }
   }, [cloudSettingsRef, seedDefaultProducts]);
 
@@ -428,6 +520,17 @@ export function useProducts(
     [actorId, cloudSettingsRef, logActivity, ensureCatalogReady]
   );
   const mutations = useProductMutations(deps);
+
+  const seedSampleStock = useCallback(async (isOwner: boolean): Promise<SampleStockSummary> => {
+    if (sampleSeedInFlightRef.current) return sampleSeedInFlightRef.current;
+    const task = runSeedSampleStock(deps, isOwner).finally(() => {
+      sampleSeedInFlightRef.current = null;
+    });
+    sampleSeedInFlightRef.current = task;
+    const summary = await task;
+    if (summary.failedCount === 0) setProductsError(null);
+    return summary;
+  }, [deps]);
 
   const allProductsAdmin = useMemo(() => {
     if (catalogInitialized) return cloudProducts ?? [];
@@ -447,6 +550,7 @@ export function useProducts(
     ...mutations,
     cleanupDeletedProductImages: removeManagedImages,
     seedDefaultProducts,
+    seedSampleStock,
     uploadProductImage: runUploadProductImage,
   };
 }

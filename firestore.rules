@@ -101,7 +101,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'slug', 'name', 'nameMl', 'category', 'images', 'note', 'noteMl',
           'description', 'descriptionMl', 'mediaCredit', 'mediaCreditMl',
-          'price', 'stockStatus', 'quantity', 'showQuantity',
+          'price', 'stockStatus', 'quantity', 'showQuantity', 'manualStockOverride',
           'visible', 'featured', 'featuredRank', 'addedOrder',
           'whatsappMessage', 'updatedBy', 'createdAt', 'updatedAt'
         ]) &&
@@ -119,6 +119,7 @@ service cloud.firestore {
         (data.price == null || (data.price is number && data.price >= 0 && data.price <= 1000000)) &&
         isValidStockStatus(data.stockStatus) &&
         (!('showQuantity' in data) || data.showQuantity is bool) &&
+        (!('manualStockOverride' in data) || data.manualStockOverride is bool) &&
         (!('quantity' in data) || data.quantity == null || (
           data.showQuantity == true &&
           data.quantity is number && data.quantity >= 0 && data.quantity <= 100000

@@ -199,6 +199,12 @@
           "minLength": 0,
           "maxLength": 300
         },
+        "instagramUrl": {
+          "type": "string",
+          "description": "Instagram profile URL.",
+          "minLength": 0,
+          "maxLength": 300
+        },
         "mapsUrl": {
           "type": "string",
           "description": "Google Maps location URL.",
@@ -458,12 +464,29 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["authorName", "rating", "text", "dateLabel", "visible", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ProductPrivate": {
+      "title": "ProductPrivate",
+      "description": "Admin-only private inventory metadata (internal quantity, manual stock override, internal notes) keyed by product slug.",
+      "type": "object",
+      "properties": {
+        "quantity": { "type": "number", "description": "Internal integer stock count (0-100000); null if untracked." },
+        "manualStockOverride": { "type": "boolean" },
+        "internalNotes": { "type": "string", "maxLength": 600 },
+        "updatedByUid": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
     }
   },
   "firestore": {
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
       "description": "Publicly readable store catalog managed exclusively by verified farm admins."
+    },
+    "/productPrivate/{productId}": {
+      "schema": { "$ref": "#/entities/ProductPrivate" },
+      "description": "Admin-only private stock quantities and manual overrides."
     },
     "/siteSettings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettings" },

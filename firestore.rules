@@ -1,0 +1,467 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Hardened Global Primitives (rely on Firestore default-deny; no explicit match /{document=**} rule)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isGoogleProvider() {
+      return request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        isGoogleProvider() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email is string ? request.auth.token.email.lower() : '';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 160 && id == id.lower();
+    }
+
+    function isShortActorId(val) {
+      return val is string &&
+        val.size() <= 40 &&
+        (val == '' || val.matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isSafeExternalUrl(url) {
+      return url is string &&
+        url.size() <= 300 &&
+        (url == '' || url.matches('^https://[^\\s]+$'));
+    }
+
+    function isSafeImagePathOrUrl(url) {
+      return url is string &&
+        url.size() <= 500 &&
+        (url == '' || url.matches('^https://[^\\s]+$') || url.matches('^/[^\\s]+$'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && userEmailLower() == 'benyaminjoy12@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (userEmailLower() != '' && exists(/databases/$(database)/documents/adminInvites/$(userEmailLower())))
+        )
+      );
+    }
+
+    // 2. Validation Blueprints
+    function isValidCategory(cat) {
+      return cat is string &&
+        cat.size() >= 2 &&
+        cat.size() <= 40 &&
+        cat.matches('^[a-z0-9-]+$');
+    }
+
+    function isValidStockStatus(st) {
+      return st is string && st in ['in_stock', 'low_stock', 'pre_order', 'out_of_stock'];
+    }
+
+    function isValidImagesList(imgs) {
+      return imgs is list &&
+        imgs.size() >= 0 &&
+        imgs.size() <= 6 &&
+        (imgs.size() < 1 || isSafeImagePathOrUrl(imgs[0])) &&
+        (imgs.size() < 2 || isSafeImagePathOrUrl(imgs[1])) &&
+        (imgs.size() < 3 || isSafeImagePathOrUrl(imgs[2])) &&
+        (imgs.size() < 4 || isSafeImagePathOrUrl(imgs[3])) &&
+        (imgs.size() < 5 || isSafeImagePathOrUrl(imgs[4])) &&
+        (imgs.size() < 6 || isSafeImagePathOrUrl(imgs[5]));
+    }
+
+    function isValidPublicProduct(data) {
+      return data.keys().hasAll([
+          'slug', 'name', 'category', 'images', 'note', 'description',
+          'price', 'stockStatus', 'featuredRank', 'addedOrder',
+          'whatsappMessage', 'visible', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'name', 'nameMl', 'category', 'images', 'note', 'noteMl',
+          'description', 'descriptionMl', 'mediaCredit', 'mediaCreditMl',
+          'price', 'stockStatus', 'quantity', 'showQuantity',
+          'visible', 'featured', 'featuredRank', 'addedOrder',
+          'whatsappMessage', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        (!('nameMl' in data) || (data.nameMl is string && data.nameMl.size() <= 160)) &&
+        isValidCategory(data.category) &&
+        isValidImagesList(data.images) &&
+        data.note is string && data.note.size() <= 220 &&
+        (!('noteMl' in data) || (data.noteMl is string && data.noteMl.size() <= 220)) &&
+        data.description is string && data.description.size() <= 1200 &&
+        (!('descriptionMl' in data) || (data.descriptionMl is string && data.descriptionMl.size() <= 1200)) &&
+        (!('mediaCredit' in data) || (data.mediaCredit is string && data.mediaCredit.size() <= 120)) &&
+        (!('mediaCreditMl' in data) || (data.mediaCreditMl is string && data.mediaCreditMl.size() <= 120)) &&
+        (data.price == null || (data.price is number && data.price >= 0 && data.price <= 1000000)) &&
+        isValidStockStatus(data.stockStatus) &&
+        (!('showQuantity' in data) || data.showQuantity is bool) &&
+        (!('quantity' in data) || data.quantity == null || (
+          data.showQuantity == true &&
+          data.quantity is number && data.quantity >= 0 && data.quantity <= 100000
+        )) &&
+        data.visible is bool &&
+        (!('featured' in data) || data.featured is bool) &&
+        data.featuredRank is number && data.featuredRank >= 0 && data.featuredRank <= 10000 &&
+        data.addedOrder is number && data.addedOrder >= 0 && data.addedOrder <= 10000000000000 &&
+        data.whatsappMessage is string && data.whatsappMessage.size() <= 400 &&
+        (!('updatedBy' in data) || isShortActorId(data.updatedBy)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProductPrivate(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly([
+          'quantity', 'manualStockOverride', 'internalNotes', 'updatedByUid', 'updatedAt'
+        ]) &&
+        (!('quantity' in data) || data.quantity == null || (data.quantity is number && data.quantity >= 0 && data.quantity <= 100000)) &&
+        (!('manualStockOverride' in data) || data.manualStockOverride is bool) &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 600)) &&
+        (!('updatedByUid' in data) || isShortActorId(data.updatedByUid)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'fullAddress', 'openingHours', 'aboutParagraph', 'shippingDetails',
+          'typicalReplyTime', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'catalogInitialized', 'announcementEnabled', 'announcementText',
+          'announcementCtaLabel', 'announcementEndDate', 'fullAddress', 'openingHours',
+          'aboutParagraph', 'shippingDetails', 'typicalReplyTime',
+          'whatsappNumber', 'youtubeUrl', 'facebookUrl', 'instagramUrl', 'mapsUrl',
+          'heroLine1', 'heroLine2', 'heroLine3', 'categories', 'updatedAt'
+        ]) &&
+        (!('catalogInitialized' in data) || data.catalogInitialized is bool) &&
+        (!('announcementEnabled' in data) || data.announcementEnabled is bool) &&
+        (!('announcementText' in data) || (data.announcementText is string && data.announcementText.size() <= 220)) &&
+        (!('announcementCtaLabel' in data) || (data.announcementCtaLabel is string && data.announcementCtaLabel.size() <= 40)) &&
+        (!('announcementEndDate' in data) || (data.announcementEndDate is string && data.announcementEndDate.size() <= 32)) &&
+        data.fullAddress is string && data.fullAddress.size() <= 300 &&
+        data.openingHours is string && data.openingHours.size() <= 160 &&
+        data.aboutParagraph is string && data.aboutParagraph.size() <= 1200 &&
+        data.shippingDetails is string && data.shippingDetails.size() <= 600 &&
+        data.typicalReplyTime is string && data.typicalReplyTime.size() <= 80 &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24)) &&
+        (!('youtubeUrl' in data) || isSafeExternalUrl(data.youtubeUrl)) &&
+        (!('facebookUrl' in data) || isSafeExternalUrl(data.facebookUrl)) &&
+        (!('instagramUrl' in data) || isSafeExternalUrl(data.instagramUrl)) &&
+        (!('mapsUrl' in data) || isSafeExternalUrl(data.mapsUrl)) &&
+        (!('heroLine1' in data) || (data.heroLine1 is string && data.heroLine1.size() <= 32)) &&
+        (!('heroLine2' in data) || (data.heroLine2 is string && data.heroLine2.size() <= 32)) &&
+        (!('heroLine3' in data) || (data.heroLine3 is string && data.heroLine3.size() <= 32)) &&
+        (!('categories' in data) || (data.categories is list && data.categories.size() <= 30)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInstagramPost(data) {
+      return data.keys().hasAll([
+          'caption', 'imageUrl', 'postUrl', 'sortOrder', 'visible', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'caption', 'imageUrl', 'postUrl', 'sortOrder', 'visible', 'createdAt', 'updatedAt'
+        ]) &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 240 &&
+        isSafeImagePathOrUrl(data.imageUrl) &&
+        isSafeExternalUrl(data.postUrl) &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.visible is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeaturedReview(data) {
+      return data.keys().hasAll([
+          'authorName', 'rating', 'text', 'dateLabel', 'visible', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorName', 'rating', 'text', 'dateLabel', 'visible', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.text is string && data.text.size() >= 4 && data.text.size() <= 600 &&
+        data.dateLabel is string && data.dateLabel.size() <= 40 &&
+        data.visible is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'name', 'addedBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'name', 'invitedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'name', 'invitedBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.invitedBy is string && data.invitedBy.size() >= 1 && data.invitedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['productId', 'productName', 'action', 'actorEmail', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['productId', 'productName', 'action', 'actorEmail', 'details', 'createdAt']) &&
+        data.productId is string && data.productId.size() <= 128 &&
+        data.productName is string && data.productName.size() <= 160 &&
+        data.action is string && data.action in [
+          'created', 'updated', 'deleted', 'restored', 'stock_changed',
+          'visibility_changed', 'reordered', 'duplicated', 'settings_updated',
+          'catalog_seeded'
+        ] &&
+        data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 160 &&
+        data.details is string && data.details.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    // 3. Collection Rules
+
+    // Public catalog products: public can ONLY read published documents (visible == true);
+    // hidden items, private stock quantities, and manual overrides live in /productPrivate.
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (resource.data.visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidPublicProduct(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidPublicProduct(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name', 'nameMl', 'category', 'images', 'note', 'noteMl',
+          'description', 'descriptionMl', 'mediaCredit', 'mediaCreditMl',
+          'price', 'stockStatus', 'quantity', 'showQuantity',
+          'visible', 'featured', 'featuredRank', 'addedOrder',
+          'whatsappMessage', 'updatedBy', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(productId) && isAdmin();
+    }
+
+    // Admin-only private product inventory metadata (internal quantities, overrides, staff actor ids)
+    match /productPrivate/{productId} {
+      allow get, list: if isVerifiedUser() && isAdmin();
+
+      allow create, update: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProductPrivate(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(productId) && isAdmin();
+    }
+
+    // Live Storefront Settings (single document: main)
+    match /siteSettings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        settingId == 'main' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        settingId == 'main' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).addedKeys().hasOnly([
+          'catalogInitialized', 'announcementEnabled', 'announcementText',
+          'announcementCtaLabel', 'announcementEndDate', 'fullAddress', 'openingHours',
+          'aboutParagraph', 'shippingDetails', 'typicalReplyTime',
+          'whatsappNumber', 'youtubeUrl', 'facebookUrl', 'instagramUrl', 'mapsUrl',
+          'heroLine1', 'heroLine2', 'heroLine3', 'categories', 'updatedAt'
+        ]) &&
+        incoming().diff(existing()).changedKeys().hasOnly([
+          'catalogInitialized', 'announcementEnabled', 'announcementText',
+          'announcementCtaLabel', 'announcementEndDate', 'fullAddress', 'openingHours',
+          'aboutParagraph', 'shippingDetails', 'typicalReplyTime',
+          'whatsappNumber', 'youtubeUrl', 'facebookUrl', 'instagramUrl', 'mapsUrl',
+          'heroLine1', 'heroLine2', 'heroLine3', 'categories', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if false;
+    }
+
+    // Curated Instagram showcase posts (@midhula_farm_hut): unpublished posts are admin-only
+    match /instagramPosts/{postId} {
+      allow get: if isValidId(postId) && (resource.data.visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidInstagramPost(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidInstagramPost(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'caption', 'imageUrl', 'postUrl', 'sortOrder', 'visible', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(postId) && isAdmin();
+    }
+
+    // Manual featured Google review records: unpublished records are admin-only
+    match /featuredReviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (resource.data.visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        isValidFeaturedReview(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(reviewId) &&
+        isValidFeaturedReview(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName', 'rating', 'text', 'dateLabel', 'visible', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(reviewId) && isAdmin();
+    }
+
+    // Server-side 30-min Google Places API cache & lock written only by Cloud Functions Admin SDK
+    match /googlePlaceCache/{docId} {
+      allow read, write: if false;
+    }
+
+    // Customer Enquiries: closed (WhatsApp-only mode, no server-side enquiry storage)
+    match /enquiries/{enquiryId} {
+      allow read, write: if false;
+    }
+
+    // Server-side rate-limit buckets written exclusively by Firebase Admin SDK in Cloud Functions
+    match /rateLimits/{limitId} {
+      allow read, write: if false;
+    }
+
+    // Delegated Admins (writes restricted to bootstrapped owner, plus invite self-claim on first sign-in)
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && (request.auth.uid == adminUid || isBootstrappedAdmin());
+      allow list: if isVerifiedUser() && isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          (isBootstrappedAdmin() && incoming().addedBy == request.auth.uid) ||
+          (
+            request.auth.uid == adminUid &&
+            userEmailLower() != '' &&
+            incoming().email.lower() == userEmailLower() &&
+            exists(/databases/$(database)/documents/adminInvites/$(userEmailLower()))
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().addedBy == existing().addedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email']) &&
+        isBootstrappedAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(adminUid) && isBootstrappedAdmin();
+    }
+
+    // Pending Staff Invites (doc ID = lowercase email)
+    match /adminInvites/{inviteEmail} {
+      allow get: if isVerifiedUser() && isValidEmailDocId(inviteEmail) && (
+        isBootstrappedAdmin() || userEmailLower() == inviteEmail
+      );
+      allow list: if isVerifiedUser() && isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidEmailDocId(inviteEmail) &&
+        isValidAdminInvite(incoming()) &&
+        incoming().email.lower() == inviteEmail &&
+        incoming().invitedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isBootstrappedAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidEmailDocId(inviteEmail) &&
+        isValidAdminInvite(incoming()) &&
+        incoming().email.lower() == inviteEmail &&
+        incoming().invitedBy == existing().invitedBy &&
+        incoming().createdAt == existing().createdAt &&
+        isBootstrappedAdmin();
+
+      allow delete: if isVerifiedUser() && isValidEmailDocId(inviteEmail) && (
+        isBootstrappedAdmin() ||
+        (userEmailLower() == inviteEmail && exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
+      );
+    }
+
+    // Admin Activity Feed (last 100 audit records)
+    match /activity/{activityId} {
+      allow get: if isVerifiedUser() && isValidId(activityId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(activityId) &&
+        isValidActivity(incoming()) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidId(activityId) && isAdmin();
+    }
+  }
+}

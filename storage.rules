@@ -1,0 +1,65 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isVerifiedUser() {
+      return request.auth != null &&
+        request.auth.token.firebase.sign_in_provider == 'google.com' &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        userEmailLower() == 'benyaminjoy12@gmail.com' ||
+        firestore.exists(/databases/ai-studio-midhulafarmhut-339a5757-1e6d-4fab-96ad-79c66fcfaa91/documents/admins/$(request.auth.uid)) ||
+        firestore.exists(/databases/ai-studio-midhulafarmhut-339a5757-1e6d-4fab-96ad-79c66fcfaa91/documents/adminInvites/$(userEmailLower()))
+      );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 8 * 1024 * 1024 &&
+        request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    // Published catalog product photos (public read strictly scoped to /public)
+    match /products/public/{allPaths=**} {
+      // eslint-disable-next-line @firebase/security-rules/no-open-reads -- Published storefront product photos are intentionally readable by visitors.
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Published farm gallery & Instagram photos (public read strictly scoped to /public)
+    match /gallery/public/{allPaths=**} {
+      // eslint-disable-next-line @firebase/security-rules/no-open-reads -- Published storefront gallery photos are intentionally readable by visitors.
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Draft product & gallery uploads + private admin files (admin-only read/write)
+    match /products/drafts/{allPaths=**} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    match /gallery/drafts/{allPaths=**} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    match /admin-private/{allPaths=**} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+  }
+}

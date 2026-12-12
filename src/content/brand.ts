@@ -1,0 +1,16 @@
+export const BRAND_PROFILE = {
+  name: 'Midhula Farm Hut',
+  instagramHandle: '@midhula_farm_hut',
+  instagramUrl: 'https://www.instagram.com/midhula_farm_hut/',
+  youtubeUrl: 'https://youtube.com/channel/UCUtYMR_G5RFADsxhUkESfoQ',
+  facebookUrl: 'https://www.facebook.com/share/1Bej4KUYWW/',
+  mapsUrl: 'https://g.co/kgs/Du3QPY',
+  profileLogoFallback: '/assets/logo-192.webp',
+  location: 'Nooluvally, Mupliyam Chembuchira Road, Chembuchira, Thrissur-680684, Kerala',
+  locationMl: 'നൂലുവള്ളി, മുപ്ലിയം ചെമ്പുചിറ റോഡ്, ചെമ്പുചിറ, തൃശ്ശൂർ-680684, കേരളം',
+  shortLocation: 'Nooluvally, Thrissur, Kerala',
+  shortLocationMl: 'നൂലുവള്ളി, തൃശ്ശൂർ, കേരളം',
+  bio: 'Ornamental fish farm in Nooluvally, Thrissur raising guppies, bettas, platies, cichlids, freshwater shrimp, and crayfish.',
+  bioMl: 'തൃശ്ശൂർ നൂലുവള്ളിയിലെ അലങ്കാര മത്സ്യ ഫാം — ഗപ്പി, ബെറ്റ, പ്ലാറ്റി, സിക്ലിഡ്, ചെമ്മീൻ, ക്രേഫിഷ്',
+  tagline: 'Bred in Thrissur · Direct on WhatsApp',
+} as const;

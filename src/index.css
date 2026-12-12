@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "./config/fonts.css";
+@import "./config/theme.css";
+
+@theme {
+  --font-display: 'Syncopate', 'Manjari', sans-serif;
+  --font-sans: 'Hanken Grotesk', 'Noto Sans Malayalam', system-ui, sans-serif;
+  --font-label: 'Chakra Petch', 'Hanken Grotesk', sans-serif;
+}

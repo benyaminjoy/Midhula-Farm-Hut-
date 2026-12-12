@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "An ornamental fish, shrimp, crayfish, or aquarium supply item listed in the Midhula Farm Hut store.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "URL-safe unique slug for the variety.",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the variety.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nameMl": {
+          "type": "string",
+          "description": "Optional Malayalam display name of the variety.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Livestock or supply category.",
+          "enum": ["guppy", "platy", "betta", "shrimp", "crayfish", "cichlid", "supplies"]
+        },
+        "images": {
+          "type": "array",
+          "description": "0 to 6 image paths or HTTPS URLs for the product gallery."
+        },
+        "note": {
+          "type": "string",
+          "description": "Short summary line shown on the product card.",
+          "minLength": 0,
+          "maxLength": 220
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description shown inside Quick View.",
+          "minLength": 0,
+          "maxLength": 1200
+        },
+        "price": {
+          "type": "number",
+          "description": "Optional INR price; null displays Ask on WhatsApp."
+        },
+        "stockStatus": {
+          "type": "string",
+          "description": "Current stock availability badge.",
+          "enum": ["in_stock", "low_stock", "pre_order", "out_of_stock"]
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Optional integer available count (0-100000); null if untracked."
+        },
+        "showQuantity": {
+          "type": "boolean",
+          "description": "Whether exact stock quantity is shown on the public website."
+        },
+        "manualStockOverride": {
+          "type": "boolean",
+          "description": "True when stockStatus was manually set rather than auto-derived from quantity."
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Whether the product is visible on the public store (false = Hidden draft)."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the product is highlighted as featured on the homepage."
+        },
+        "featuredRank": {
+          "type": "number",
+          "description": "Lower numbers appear earlier in Featured sort."
+        },
+        "addedOrder": {
+          "type": "number",
+          "description": "Higher numbers appear earlier in Newest sort."
+        },
+        "whatsappMessage": {
+          "type": "string",
+          "description": "Pre-filled WhatsApp message template.",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Email of the admin who last modified this variety.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when product was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when product was last updated."
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "category",
+        "images",
+        "note",
+        "description",
+        "stockStatus",
+        "featuredRank",
+        "addedOrder",
+        "whatsappMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Live editable business copy, announcement bar, hours, address, social links, hero text, and catalog initialization flag.",
+      "type": "object",
+      "properties": {
+        "catalogInitialized": {
+          "type": "boolean",
+          "description": "True once the cloud catalog has been initialized so the public site stops using starter fallback data."
+        },
+        "announcementEnabled": {
+          "type": "boolean",
+          "description": "Whether the top announcement bar is enabled."
+        },
+        "announcementText": {
+          "type": "string",
+          "description": "Announcement bar banner message.",
+          "minLength": 0,
+          "maxLength": 220
+        },
+        "announcementCtaLabel": {
+          "type": "string",
+          "description": "Optional announcement CTA link label.",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "announcementEndDate": {
+          "type": "string",
+          "description": "Optional YYYY-MM-DD expiry date after which the announcement hides automatically.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "fullAddress": {
+          "type": "string",
+          "description": "Full street address for the farm.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "openingHours": {
+          "type": "string",
+          "description": "Farm visiting hours.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "aboutParagraph": {
+          "type": "string",
+          "description": "Farm story paragraph.",
+          "minLength": 0,
+          "maxLength": 1200
+        },
+        "shippingDetails": {
+          "type": "string",
+          "description": "Packing and shipping confirmation note.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "typicalReplyTime": {
+          "type": "string",
+          "description": "Typical WhatsApp reply time label.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "description": "10-digit or international WhatsApp number for orders.",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "description": "YouTube channel URL.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "facebookUrl": {
+          "type": "string",
+          "description": "Facebook page URL.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "mapsUrl": {
+          "type": "string",
+          "description": "Google Maps location URL.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "heroLine1": {
+          "type": "string",
+          "description": "First display headline line in hero.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "heroLine2": {
+          "type": "string",
+          "description": "Second display headline line in hero.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "heroLine3": {
+          "type": "string",
+          "description": "Third display headline line in hero.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest settings update."
+        }
+      },
+      "required": [
+        "fullAddress",
+        "openingHours",
+        "aboutParagraph",
+        "shippingDetails",
+        "typicalReplyTime",
+        "updatedAt"
+      ]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "A WhatsApp cart or wholesale enquiry logged when a visitor initiates an order enquiry.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Source of the enquiry.",
+          "enum": ["cart", "wholesale"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Admin workflow status.",
+          "enum": ["new", "contacted", "confirmed", "completed", "cancelled"]
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Optional buyer or shop name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "customerCity": {
+          "type": "string",
+          "description": "Optional city or PIN code.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Human-readable list of requested fish/supplies.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Total quantity of requested items."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional buyer note.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "adminNotes": {
+          "type": "string",
+          "description": "Private farm admin follow-up notes.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when enquiry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when enquiry was last updated."
+        }
+      },
+      "required": [
+        "type",
+        "status",
+        "customerName",
+        "customerCity",
+        "itemsSummary",
+        "itemCount",
+        "note",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Delegated admin access record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Admin email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "description": "Display label for the admin user.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "UID of the admin who granted access.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "name", "addedBy", "createdAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Pending staff invite keyed by lowercase Google email; auto-converts to /admins/{uid} on first sign-in.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase Google email address of invited staff member.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "description": "Staff display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "invitedBy": {
+          "type": "string",
+          "description": "UID of primary owner who created the invite.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when invite was created."
+        }
+      },
+      "required": ["email", "name", "invitedBy", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit trail entry for admin actions (trimmed client-side to latest 100 entries).",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "Related product or resource ID.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "productName": {
+          "type": "string",
+          "description": "Display name of the affected item.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "action": {
+          "type": "string",
+          "description": "Action verb.",
+          "enum": [
+            "created",
+            "updated",
+            "deleted",
+            "restored",
+            "stock_changed",
+            "visibility_changed",
+            "reordered",
+            "duplicated",
+            "settings_updated",
+            "catalog_seeded"
+          ]
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "Email of the admin performing the action.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "details": {
+          "type": "string",
+          "description": "Short summary of what changed.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the activity entry."
+        }
+      },
+      "required": ["productId", "productName", "action", "actorEmail", "details", "createdAt"]
+    },
+    "InstagramPost": {
+      "title": "InstagramPost",
+      "description": "Curated @midhula_farm_hut Instagram showcase post managed in Admin.",
+      "type": "object",
+      "properties": {
+        "caption": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "postUrl": { "type": "string", "maxLength": 300 },
+        "sortOrder": { "type": "number" },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caption", "imageUrl", "postUrl", "sortOrder", "visible", "createdAt", "updatedAt"]
+    },
+    "FeaturedReview": {
+      "title": "FeaturedReview",
+      "description": "Manual featured customer review fallback managed in Admin when Places API is not configured.",
+      "type": "object",
+      "properties": {
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "text": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "visible": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorName", "rating", "text", "dateLabel", "visible", "sortOrder", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable store catalog managed exclusively by verified farm admins."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Publicly readable storefront configuration document (main) managed exclusively by verified farm admins."
+    },
+    "/instagramPosts/{postId}": {
+      "schema": { "$ref": "#/entities/InstagramPost" },
+      "description": "Publicly readable @midhula_farm_hut Instagram posts managed by verified farm admins."
+    },
+    "/featuredReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/FeaturedReview" },
+      "description": "Publicly readable manual featured review fallback entries managed by verified farm admins."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Closed collection (allow read, write: if false;). Customer cart and wholesale forms open WhatsApp directly without storing PII in Firestore."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized farm admin UIDs managed exclusively by the primary owner (and auto-claimed via valid invite)."
+    },
+    "/adminInvites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Pending staff email invites managed by the primary owner."
+    },
+    "/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Admin-only audit log of recent store edits and stock changes."
+    }
+  }
+}

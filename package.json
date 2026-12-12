@@ -1,0 +1,61 @@
+{
+  "name": "react-example",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build --mode production",
+    "postbuild": "npm run verify:release",
+    "preview": "vite preview",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "typecheck": "tsc --noEmit",
+    "check:copy": "node scripts/check-copy.mjs",
+    "lint": "eslint . && tsc --noEmit && npm run check:copy",
+    "test:physics": "tsx --test src/components/betta/physics.test.ts",
+    "test:cart": "tsx --test src/utils/whatsappCart.test.ts",
+    "test:rules": "tsx --test firestore.rules.test.ts",
+    "test": "npm run test:physics && npm run test:cart && npm run test:rules",
+    "verify:release": "node scripts/verify-release.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.3.0",
+    "firebase": "^13.4.0",
+    "lucide-react": "^1.85.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.4.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7",
+    "cross-spawn": "^7.1.2",
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10",
+    "eslint-plugin-jsx-a11y": {
+      "minimatch": "^3.1.5"
+    },
+    "websocket-driver": "^0.8.3"
+  }
+}

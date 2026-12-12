@@ -43,7 +43,6 @@ import {
   MAX_STEPS_PER_FRAME,
   MAX_TURN_RATE_RAD,
   MIN_ACTION_DURATION,
-  PALETTE_FEMALE,
   PALETTE_MALE,
   SL,
   SPEED_FACTOR,
@@ -361,7 +360,6 @@ test('quality tiers, FPS downgrade, interactions, and 90s right-biased free-swim
 
   const rightQuads = new Set<string>();
   let maleRightFrames = 0;
-  let femaleRightFrames = 0;
   const totalFrames = 90 * 60;
   const dt60 = 1 / 60;
   for (let f = 0; f < totalFrames; f++) {
@@ -371,18 +369,13 @@ test('quality tiers, FPS downgrade, interactions, and 90s right-biased free-swim
       maleRightFrames += 1;
       rightQuads.add(fish.pos[1] >= world.swimBox.centerY ? 'TR' : 'BR');
     }
-    if (world.female.fish.pos[0] >= world.swimBox.centerX) {
-      femaleRightFrames += 1;
-    }
     if (f % 60 === 0) runScreenSafetyNet(world, viewMat, projMat, scratch, 1440, 900);
   }
 
   const snap = buildFishDebugSnapshot(world.actor);
   const maleRightPct = maleRightFrames / totalFrames;
-  const femaleRightPct = femaleRightFrames / totalFrames;
   assert.equal(rightQuads.size, 2, `explored both top-right and bottom-right (${[...rightQuads].join(',')})`);
   assert.ok(maleRightPct >= 0.65, `male stays mainly on right side (${(maleRightPct * 100).toFixed(1)}%)`);
-  assert.ok(femaleRightPct >= 0.65, `female stays mainly on right side (${(femaleRightPct * 100).toFixed(1)}%)`);
   assert.ok(snap.avgSpeedBls >= 0.05 && snap.avgSpeedBls <= 0.22, `free-swim avg ${snap.avgSpeedBls} BL/s (+25% faster)`);
 
   triggerTapReaction(world);
@@ -451,43 +444,25 @@ test('curious, flare, and burst states produce anatomical display and burst-to-g
   assert.equal(actor.fish.state, 'glide', 'burst state transitions naturally into glide');
 });
 
-test('female betta swims freely alongside male with petite proportions, distinct palette, and pair separation', () => {
+test('hero display simulates only the single royal-blue Halfmoon male betta', () => {
   const world = createBettaSimWorld();
   recomputeBettaSwimBox(world, 1440, 900);
-  assert.equal(world.actors.length, 2);
-  assert.equal(world.female.id, 'female');
-  assert.equal(world.female.palette, PALETTE_FEMALE);
-  assert.ok(world.female.scale < world.actor.scale, 'female is slightly smaller than male');
-  assert.ok(world.female.tailMul < world.actor.tailMul && world.female.finMul < world.actor.finMul, 'female has shorter fins than male');
+  assert.equal(world.actors.length, 1);
+  assert.equal(world.actor.id, 'male');
+  assert.equal(world.actor.palette, PALETTE_MALE);
+  assert.equal(world.actor.scale, 1.0);
+  assert.equal(world.actor.finMul, 1.0);
+  assert.equal(world.actor.tailMul, 1.0);
 
-  // Place male and female very close and confirm gentle 3D personal-space separation activates
-  world.actor.fish.pos = [0, 0, 0.1];
-  world.female.fish.pos = [0.25, 0, -0.1];
-  world.actor.fish.vel = [0, 0, 0];
-  world.female.fish.vel = [0, 0, 0];
-  enterActorState(world, world.actor, 'hover', 4.0);
-  enterActorState(world, world.female, 'hover', 4.0);
-
-  const startDist = Math.hypot(
-    world.actor.fish.pos[0] - world.female.fish.pos[0],
-    world.actor.fish.pos[1] - world.female.fish.pos[1],
-    world.actor.fish.pos[2] - world.female.fish.pos[2],
-  );
   for (let i = 0; i < 240; i++) {
     stepBettaSimulation(world, (i + 1) * FIXED_DT, FIXED_DT, 1);
   }
-  const endDist = Math.hypot(
-    world.actor.fish.pos[0] - world.female.fish.pos[0],
-    world.actor.fish.pos[1] - world.female.fish.pos[1],
-    world.actor.fish.pos[2] - world.female.fish.pos[2],
-  );
-  assert.ok(endDist > startDist + 0.05, `pair gently separates in 3D (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
   assertFiniteActor(
-    world.female.fish.pos,
-    world.female.fish.vel,
-    world.female.fish.yaw,
-    world.female.fish.pitch,
-    world.female.fish.roll,
+    world.actor.fish.pos,
+    world.actor.fish.vel,
+    world.actor.fish.yaw,
+    world.actor.fish.pitch,
+    world.actor.fish.roll,
   );
 });
 

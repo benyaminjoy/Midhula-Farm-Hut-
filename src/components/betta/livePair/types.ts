@@ -45,7 +45,6 @@ export interface BettaDebugInfo {
   speedBls: number;
   avgSpeedBls: number;
   betta: FishDebugSnapshot;
-  female?: FishDebugSnapshot;
 }
 
 export interface DomSwimBounds {
@@ -141,24 +140,6 @@ export const PALETTE_MALE: BettaPalette = {
   finEdge: new Float32Array([0.16, 0.56, 0.90]),
   finLace: new Float32Array([0.012, 0.026, 0.14]),
   iris: new Float32Array([0.14, 0.46, 0.76]),
-};
-
-export const PALETTE_FEMALE: BettaPalette = {
-  name: 'Orchid Rose Pearl',
-  dorsal: [112, 26, 84],
-  flank: [184, 58, 134],
-  belly: [176, 102, 146],
-  finBleed: [158, 34, 106],
-  headDark: [74, 22, 58],
-  headAccent: [148, 54, 114],
-  scaleRim: [54, 14, 42],
-  iridBase: new Float32Array([0.92, 0.46, 0.78]),
-  iridShift: new Float32Array([0.44, 0.62, 0.96]),
-  finRoot: new Float32Array([0.30, 0.05, 0.19]),
-  finMid: new Float32Array([0.78, 0.18, 0.52]),
-  finEdge: new Float32Array([0.96, 0.58, 0.82]),
-  finLace: new Float32Array([0.16, 0.024, 0.10]),
-  iris: new Float32Array([0.84, 0.42, 0.68]),
 };
 
 export const BETTA_AUTONOMOUS_STATES: ReadonlyArray<BettaBehaviorState> = [

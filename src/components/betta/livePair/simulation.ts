@@ -25,7 +25,6 @@ import {
   MAX_PITCH_RAD,
   MAX_SPEED,
   MAX_TURN_RATE_RAD,
-  PALETTE_FEMALE,
   PALETTE_MALE,
   SCALE,
   SEG_LEN,
@@ -52,7 +51,7 @@ import {
 } from './types';
 
 export interface FishActor {
-  id: 'male' | 'female';
+  id: 'male';
   scale: number;
   finMul: number;
   tailMul: number;
@@ -68,8 +67,7 @@ export interface FishActor {
 
 export interface BettaSimWorld {
   actor: FishActor;
-  female: FishActor;
-  actors: [FishActor, FishActor];
+  actors: [FishActor];
   swimBox: SwimBox;
   cameraDistance: number;
   pointer: PointerTracker;
@@ -414,7 +412,7 @@ function makeFishState(px: number, py: number, pz: number, dir: number, depthLan
 }
 
 function buildFishActor(
-  id: 'male' | 'female',
+  id: 'male',
   px: number,
   py: number,
   pz: number,
@@ -442,8 +440,7 @@ function buildFishActor(
 }
 
 export function createBettaSimWorld(): BettaSimWorld {
-  const male = buildFishActor('male', 2.4, 0.35, 0.24, -1, 1.0, 1.0, 1.0, PALETTE_MALE);
-  const female = buildFishActor('female', 1.15, -0.45, -0.24, 1, 0.82, 0.56, 0.48, PALETTE_FEMALE);
+  const male = buildFishActor('male', 2.4, 0.2, 0.16, -1, 1.0, 1.0, 1.0, PALETTE_MALE);
 
   const waterMotes: WaterMote[] = Array.from({ length: 30 }, (_, idx) => ({
     x: (Math.random() - 0.5) * 9.0,
@@ -459,8 +456,7 @@ export function createBettaSimWorld(): BettaSimWorld {
 
   return {
     actor: male,
-    female,
-    actors: [male, female],
+    actors: [male],
     swimBox: {
       x: 4.5,
       y: 2.2,
@@ -559,21 +555,13 @@ export function recomputeBettaSwimBox(
 
   if (!world.initializedPos) {
     world.initializedPos = true;
-    const { female } = world;
     actor.fish.pos = [
-      swimBox.centerX + (isLandscape ? 0.42 + Math.random() * 0.16 : 0.18) * swimBox.x,
-      swimBox.centerY + (0.14 + Math.random() * 0.18) * swimBox.y,
+      swimBox.centerX + (isLandscape ? 0.42 + Math.random() * 0.14 : 0.16) * swimBox.x,
+      swimBox.centerY + (Math.random() - 0.5) * 0.24 * swimBox.y,
       actor.fish.depthLane,
     ];
-    female.fish.pos = [
-      swimBox.centerX + (isLandscape ? 0.18 + Math.random() * 0.16 : -0.18) * swimBox.x,
-      swimBox.centerY - (0.24 + Math.random() * 0.16) * swimBox.y,
-      female.fish.depthLane,
-    ];
-    for (const a of world.actors) {
-      a.fish.target = pickHeatBiasedTarget(world, a, 0.88);
-      resetActorSpine(a);
-    }
+    actor.fish.target = pickHeatBiasedTarget(world, actor, 0.88);
+    resetActorSpine(actor);
     world.smoothedPointer.x = swimBox.centerX;
     world.smoothedPointer.y = swimBox.centerY;
     return;
@@ -772,13 +760,11 @@ export function triggerTapReaction(world: BettaSimWorld): void {
   }
 }
 
-/** Double click or long press triggers a calm flaring display for the male and curious hover for the female. */
+/** Double click or long press triggers a calm flaring display for the male betta. */
 export function triggerLongFlareDisplay(world: BettaSimWorld): void {
-  const { actor, female } = world;
+  const { actor } = world;
   actor.fish.flareBoostTimer = 4.8 + Math.random() * 1.4;
   enterActorState(world, actor, 'hover', 4.8 + Math.random() * 1.4);
-  female.fish.flareBoostTimer = 2.6 + Math.random() * 1.0;
-  enterActorState(world, female, 'curious', 3.6 + Math.random() * 1.2);
 }
 
 interface StateGoals {
@@ -1368,7 +1354,7 @@ function stepWaterMotesAndBubbles(world: BettaSimWorld, waterFlow: readonly [num
   world.bubbleTimer -= dt;
   if (world.bubbleTimer <= 0) {
     world.bubbleTimer = (5.5 + Math.random() * 6.5) / SPEED_FACTOR;
-    const emitter = Math.random() > 0.5 ? world.actors[0] : world.actors[1];
+    const emitter = world.actor;
     const gill = emitter.physSpine[2];
     const bubbleSlot = waterMotes.find((m) => m.isBubble);
     if (bubbleSlot) {
@@ -1441,16 +1427,15 @@ function isActorCorrupted(actor: FishActor): boolean {
 export function recoverActorState(world: BettaSimWorld, actor: FishActor = world.actor): void {
   const { swimBox } = world;
   const { fish } = actor;
-  const isFemale = actor.id === 'female';
   const landscape = isLandscapeBox(swimBox);
   fish.pos = [
-    swimBox.centerX + (landscape ? (isFemale ? 0.2 : 0.44) : (isFemale ? -0.14 : 0.18)) * swimBox.x,
-    swimBox.centerY + (isFemale ? -0.14 : 0.1) * swimBox.y,
+    swimBox.centerX + (landscape ? 0.44 : 0.16) * swimBox.x,
+    swimBox.centerY + 0.06 * swimBox.y,
     fish.depthLane,
   ];
   fish.vel = [0, 0, 0];
-  fish.facingDir = isFemale ? 1 : -1;
-  fish.yaw = isFemale ? 0.06 : Math.PI - 0.06;
+  fish.facingDir = -1;
+  fish.yaw = Math.PI - 0.06;
   fish.pitch = 0.02;
   fish.roll = 0;
   fish.orientation = quatFromBettaEuler(fish.yaw, fish.pitch, fish.roll);
@@ -1469,28 +1454,6 @@ export function recoverActorState(world: BettaSimWorld, actor: FishActor = world
   fish.target = [...fish.pos] as [number, number, number];
   resetActorSpine(actor);
   for (const fin of actor.fins.finList) fin.initialized = false;
-}
-
-function applyPairSeparationForce(world: BettaSimWorld, dt: number): void {
-  const a = world.actors[0].fish;
-  const b = world.actors[1].fish;
-  const dx = a.pos[0] - b.pos[0];
-  const dy = a.pos[1] - b.pos[1];
-  const dz = a.pos[2] - b.pos[2];
-  const dist = Math.hypot(dx, dy, dz);
-  const minDist = SL * 1.15;
-  if (dist >= minDist || dist < 1e-4) return;
-
-  const strength = ((minDist - dist) / minDist) * 0.22 * SCALE * SPEED_FACTOR;
-  const nx = dx / dist;
-  const ny = dy / dist;
-  const nz = (dz === 0 ? 0.5 : dz / dist);
-  a.vel[0] += nx * strength * dt;
-  a.vel[1] += ny * strength * dt;
-  a.vel[2] += Math.sign(a.depthLane - b.depthLane || nz) * strength * 0.75 * dt;
-  b.vel[0] -= nx * strength * dt;
-  b.vel[1] -= ny * strength * dt;
-  b.vel[2] -= Math.sign(a.depthLane - b.depthLane || nz) * strength * 0.75 * dt;
 }
 
 function blendFishExpression(fish: FishActorState, goals: StateGoals, safeDt: number): void {
@@ -1515,7 +1478,6 @@ function blendFishExpression(fish: FishActorState, goals: StateGoals, safeDt: nu
 function stepSingleActor(
   world: BettaSimWorld,
   actor: FishActor,
-  other: FishActor,
   time: number,
   safeDt: number,
   solverIters: number,
@@ -1559,14 +1521,6 @@ function stepSingleActor(
   };
 
   evaluateAutonomousGoals(world, actor, time, safeDt, goals);
-  const distOther = Math.hypot(
-    other.fish.pos[0] - fish.pos[0],
-    other.fish.pos[1] - fish.pos[1],
-    other.fish.pos[2] - fish.pos[2],
-  );
-  if (distOther < SL * 2.2 && (fish.state === 'hover' || fish.state === 'flare')) {
-    goals.eyeFocus = other.fish.pos;
-  }
   clampToSwimBox(fish.target, swimBox, 0.9);
   blendFishExpression(fish, goals, safeDt);
 
@@ -1602,9 +1556,7 @@ export function stepBettaSimulation(
   smoothedPointer.x += (clampedPtrX - smoothedPointer.x) * ptrAlpha;
   smoothedPointer.y += (clampedPtrY - smoothedPointer.y) * ptrAlpha;
 
-  applyPairSeparationForce(world, safeDt);
-  const maleFlow = stepSingleActor(world, world.actors[0], world.actors[1], time, safeDt, solverIters);
-  stepSingleActor(world, world.actors[1], world.actors[0], time, safeDt, solverIters);
+  const maleFlow = stepSingleActor(world, world.actor, time, safeDt, solverIters);
   recordVisitHeatmap(world, safeDt);
   stepWaterMotesAndBubbles(world, maleFlow, safeDt);
 }

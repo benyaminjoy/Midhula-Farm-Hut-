@@ -36,7 +36,7 @@ const StaticHeroBettaPoster: React.FC<{ showStill?: boolean }> = ({ showStill = 
         width={1200}
         height={675}
         decoding="async"
-        className="h-full w-full object-cover object-[70%_58%] md:object-[76%_50%]"
+        className="h-full w-full object-cover object-center md:object-[76%_50%]"
       />
     )}
     <div
@@ -60,34 +60,41 @@ const HeroCopyColumn: React.FC<{
   linkProps: Record<string, string>;
 }> = ({ textBlockRef, heroRevealed, lines, href, linkProps }) => {
   const { t } = useStore();
-  const widthCls = 'w-full md:w-[50%] lg:w-[45%] [@media(max-height:499px)]:w-[48%]';
+  const widthCls = 'w-full md:w-[48%] lg:w-[44%]';
   return (
-    <div className="relative z-10 site-container pt-4 pb-2 md:py-12 lg:py-16 [@media(max-height:499px)]:py-4 pointer-events-none">
+    <div className="relative z-10 site-container pt-6 pb-6 sm:pt-8 sm:pb-7 md:py-10 lg:py-14 pointer-events-none">
       <div
         ref={textBlockRef}
-        className={`pointer-events-auto text-left space-y-2.5 sm:space-y-4 md:space-y-5 [@media(max-height:499px)]:space-y-2 ${
+        className={`pointer-events-auto text-left space-y-2.5 sm:space-y-3.5 md:space-y-4 ${
           heroRevealed ? 'hero-reveal-active' : ''
         } ${widthCls}`}
       >
         <p className="hero-copy-shadow label-text text-[#FF5EBB]">{t('heroEyebrow')}</p>
-        <h1 className="display-xl leading-[0.98] [@media(max-height:499px)]:text-[clamp(24px,6vh,36px)] opacity-100">
+        <h1 className="display-xl !leading-[0.9] opacity-100">
           <span className="block chrome-heading">{lines[0]}</span>
-          <span className="relative inline-block magenta-word my-0.5">
+          <span className="relative inline-block magenta-word pb-1.5 sm:pb-2">
             {lines[1]}
-            <MagentaCurveUnderline className="w-[82%] max-w-[260px]" />
+            <MagentaCurveUnderline className="absolute left-0 bottom-0 !mt-0 !h-[6px] sm:!h-[8px] w-[78%] max-w-[220px]" />
           </span>
           <span className="block chrome-heading">{lines[2]}</span>
         </h1>
-        <p className="hero-copy-shadow text-[14px] sm:text-[16px] leading-snug text-[#D7D7DC] max-w-md [@media(max-height:499px)]:text-sm">
+        <p className="hero-copy-shadow text-[14.5px] sm:text-[15.5px] leading-snug text-[#D7D7DC] max-w-[38ch]">
           {t('heroSubtitle')}
         </p>
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5">
-          <a href="#products" className="btn-pill btn-pill-hero btn-primary !min-h-[44px] sm:!min-h-[48px]">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+          <a
+            href="#products"
+            className="btn-pill btn-pill-hero btn-primary !min-h-[46px] sm:!min-h-[50px] sm:px-6 shadow-[0_10px_28px_rgba(214,31,147,0.38)] max-w-full"
+          >
             <span>{t('browseStore')}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
           </a>
-          <a href={href} {...linkProps} className="btn-pill btn-pill-hero btn-whatsapp !min-h-[44px] sm:!min-h-[48px]">
-            <MessageCircle className="w-4 h-4" aria-hidden="true" />
+          <a
+            href={href}
+            {...linkProps}
+            className="btn-pill btn-pill-hero btn-whatsapp-charcoal !min-h-[46px] sm:!min-h-[50px] max-w-full"
+          >
+            <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('orderWhatsApp')}</span>
           </a>
         </div>
@@ -171,10 +178,20 @@ export const Hero: React.FC = () => {
       id="top"
       ref={heroRef}
       aria-label={lang === 'ml' ? 'Midhula Farm Hut ആമുഖം' : 'Midhula Farm Hut introduction'}
-      className="relative min-h-[calc(100svh-56px)] md:min-h-[calc(100svh-72px)] overflow-hidden flex flex-col justify-start md:justify-center"
+      className="relative bg-[#0C0C0D] md:bg-transparent md:min-h-[calc(100svh-72px)] overflow-hidden flex flex-col justify-start md:justify-center"
     >
       <HeroFarmBackdrop />
-      <div className="absolute inset-0 z-[1]">
+      <HeroCopyColumn
+        textBlockRef={textBlockRef}
+        heroRevealed={heroRevealed}
+        lines={heroLines}
+        href={href}
+        linkProps={linkProps}
+      />
+      <div
+        data-testid="hero-betta-stage"
+        className="relative z-[1] w-full h-[340px] min-[390px]:h-[370px] sm:h-[420px] shrink-0 overflow-hidden border-t border-[#2A2A2E] bg-[#020E14] md:border-t-0 md:bg-transparent md:absolute md:inset-0 md:h-auto"
+      >
         {shouldUseWebGL ? (
           <BettaErrorBoundary fallback={<StaticHeroBettaPoster showStill />} onError={notifyBettaReady}>
             <Suspense fallback={<StaticHeroBettaPoster />}>
@@ -191,17 +208,6 @@ export const Hero: React.FC = () => {
           <StaticHeroBettaPoster showStill />
         )}
       </div>
-      <HeroCopyColumn
-        textBlockRef={textBlockRef}
-        heroRevealed={heroRevealed}
-        lines={heroLines}
-        href={href}
-        linkProps={linkProps}
-      />
-      <div
-        aria-hidden="true"
-        className="block md:hidden [@media(max-height:499px)]:hidden w-full min-h-[42svh] shrink-0 pointer-events-none"
-      />
     </section>
   );
 };

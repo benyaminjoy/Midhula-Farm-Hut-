@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronUp, MessageCircle, Search, WifiOff, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageCircle, Search, WifiOff, X } from 'lucide-react';
 import { CategoryId, siteConfig } from '../config/siteConfig';
 import { formatRelativeTime, useFirebase } from '../context/FirebaseContext';
 import { ProductItem, useStore } from '../context/StoreContext';
@@ -73,6 +73,124 @@ const EmptyCatalogState: React.FC<{
   );
 };
 
+const RailScrollButton: React.FC<{
+  side: 'left' | 'right';
+  label: string;
+  onClick: () => void;
+}> = ({ side, label, onClick }) => {
+  const isLeft = side === 'left';
+  return (
+    <div
+      className={`pointer-events-none absolute top-3 bottom-0 w-14 flex items-center ${
+        isLeft
+          ? 'left-0 justify-start bg-gradient-to-r from-[#151516] via-[#151516]/90 to-transparent'
+          : 'right-0 justify-end bg-gradient-to-l from-[#151516] via-[#151516]/90 to-transparent'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        className={`pointer-events-auto min-w-[44px] min-h-[44px] rounded-lg inline-flex items-center justify-center text-[#F4F4F6] hover:text-[#FF5EBB] transition-colors cursor-pointer ${
+          isLeft ? '-ml-1' : '-mr-1'
+        }`}
+      >
+        {isLeft ? <ChevronLeft className="w-5 h-5" aria-hidden="true" /> : <ChevronRight className="w-5 h-5" aria-hidden="true" />}
+      </button>
+    </div>
+  );
+};
+
+const CategoryChipsRail: React.FC<{
+  activeCategory: CategoryId | 'all';
+  onCategory: (c: CategoryId | 'all') => void;
+}> = ({ activeCategory, onCategory }) => {
+  const { lang, t } = useStore();
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const [scrollState, setScrollState] = useState({ left: false, right: false, overflows: false });
+
+  const syncScroll = useCallback(() => {
+    const el = railRef.current;
+    if (!el) return;
+    const overflows = el.scrollWidth > el.clientWidth + 6;
+    const left = overflows && el.scrollLeft > 6;
+    const right = overflows && el.scrollLeft + el.clientWidth < el.scrollWidth - 6;
+    setScrollState((prev) =>
+      prev.left === left && prev.right === right && prev.overflows === overflows ? prev : { left, right, overflows },
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el) return;
+    syncScroll();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncScroll) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', syncScroll, { passive: true });
+    return () => { ro?.disconnect(); window.removeEventListener('resize', syncScroll); };
+  }, [syncScroll, lang]);
+
+  const scrollRail = (delta: number) => {
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    railRef.current?.scrollBy({ left: delta, behavior: reduced ? 'auto' : 'smooth' });
+  };
+
+  const handleSelect = (cat: CategoryId | 'all', btn: HTMLButtonElement) => {
+    onCategory(cat);
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    btn.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', inline: 'nearest', block: 'nearest' });
+  };
+
+  return (
+    <div className="relative pt-3 border-t border-[#2A2A2E]">
+      <div
+        ref={railRef}
+        onScroll={syncScroll}
+        role="tablist"
+        aria-label={lang === 'ml' ? 'വിഭാഗം അനുസരിച്ച് തിരഞ്ഞെടുക്കുക' : 'Filter catalog by category'}
+        className={`flex items-center gap-2 overflow-x-auto no-scrollbar scroll-px-12 ${scrollState.overflows ? 'pr-10' : ''}`}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCategory === 'all'}
+          onClick={(e) => handleSelect('all', e.currentTarget)}
+          className={`chip-pill shrink-0 ${activeCategory === 'all' ? 'chip-pill-active' : ''}`}
+        >
+          {t('allCategories')}
+        </button>
+        {siteConfig.categories.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            role="tab"
+            aria-selected={activeCategory === cat.id}
+            onClick={(e) => handleSelect(cat.id, e.currentTarget)}
+            className={`chip-pill shrink-0 ${activeCategory === cat.id ? 'chip-pill-active' : ''}`}
+          >
+            <span>{lang === 'ml' ? cat.labelMl : cat.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {scrollState.left && (
+        <RailScrollButton
+          side="left"
+          label={lang === 'ml' ? 'മുമ്പത്തെ വിഭാഗങ്ങൾ കാണുക' : 'Scroll categories left'}
+          onClick={() => scrollRail(-180)}
+        />
+      )}
+      {scrollState.right && (
+        <RailScrollButton
+          side="right"
+          label={lang === 'ml' ? 'കൂടുതൽ വിഭാഗങ്ങൾ കാണുക' : 'Scroll categories right'}
+          onClick={() => scrollRail(180)}
+        />
+      )}
+    </div>
+  );
+};
+
 const StoreControlsBar: React.FC<{
   searchQuery: string; sortBy: SortOption; activeCategory: CategoryId | 'all'; matchCount: number; hasLiveCloudCatalog: boolean;
   onSearch: (v: string) => void; onSort: (v: SortOption) => void; onCategory: (c: CategoryId | 'all') => void;
@@ -80,8 +198,8 @@ const StoreControlsBar: React.FC<{
   const { lang, t } = useStore();
   const hasSearch = searchQuery.trim().length > 0;
   return (
-    <>
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3 mb-4">
+    <div className="rounded-2xl border border-[#2E2E33] bg-[#151516] p-3.5 sm:p-4 mb-6 sm:mb-7 space-y-3 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3">
         <div className="md:col-span-8 relative">
           <label htmlFor="store-species-search" className="sr-only">{t('searchPlaceholder')}</label>
           <Search className="w-4 h-4 text-[#A6A6AE] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -94,7 +212,7 @@ const StoreControlsBar: React.FC<{
             autoComplete="off"
             spellCheck={false}
             placeholder={t('searchPlaceholder')}
-            className={`w-full min-h-[44px] pl-10 ${hasSearch ? 'pr-28' : 'pr-3'} rounded-lg border border-[#3A3A3F] bg-[#29292C] text-sm text-[#F4F4F6] placeholder:text-[#A6A6AE] focus:border-[#D61F93]`}
+            className={`w-full min-h-[44px] pl-10 ${hasSearch ? 'pr-28' : 'pr-3.5'} rounded-lg border border-[#3A3A3F] bg-[#0C0C0D] text-sm text-[#F4F4F6] placeholder:text-[#A6A6AE] focus:border-[#D61F93]`}
           />
           {hasSearch && (
             <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center">
@@ -103,25 +221,24 @@ const StoreControlsBar: React.FC<{
             </div>
           )}
         </div>
-        <div className="md:col-span-4">
+        <div className="md:col-span-4 relative">
           <label htmlFor="store-sort" className="sr-only">{lang === 'ml' ? 'ഇനങ്ങൾ ക്രമീകരിക്കുക' : 'Sort products'}</label>
-          <select id="store-sort" value={sortBy} onChange={(e) => onSort(e.target.value as SortOption)} className="w-full min-h-[44px] px-3 rounded-lg border border-[#3A3A3F] bg-[#29292C] text-sm text-[#F4F4F6] focus:border-[#D61F93]">
+          <select
+            id="store-sort"
+            value={sortBy}
+            onChange={(e) => onSort(e.target.value as SortOption)}
+            className="w-full min-h-[44px] pl-3.5 pr-10 appearance-none rounded-lg border border-[#3A3A3F] bg-[#0C0C0D] text-sm text-[#F4F4F6] focus:border-[#D61F93] cursor-pointer"
+          >
             <option value="featured">{t('sortFeatured')}</option>
             {hasLiveCloudCatalog && <option value="available">{t('sortAvailable')}</option>}
             <option value="newest">{t('sortNewest')}</option>
             <option value="alpha">{t('sortAlpha')}</option>
           </select>
+          <ChevronDown className="w-4 h-4 text-[#A6A6AE] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
         </div>
       </div>
-      <div role="tablist" aria-label={lang === 'ml' ? 'വിഭാഗം അനുസരിച്ച് തിരഞ്ഞെടുക്കുക' : 'Filter catalog by category'} className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-6 -mx-1 px-1">
-        <button type="button" role="tab" aria-selected={activeCategory === 'all'} onClick={() => onCategory('all')} className={`chip-pill shrink-0 ${activeCategory === 'all' ? 'chip-pill-active' : ''}`}>{t('allCategories')}</button>
-        {siteConfig.categories.map((cat) => (
-          <button key={cat.id} type="button" role="tab" aria-selected={activeCategory === cat.id} onClick={() => onCategory(cat.id)} className={`chip-pill shrink-0 ${activeCategory === cat.id ? 'chip-pill-active' : ''}`}>
-            <span>{lang === 'ml' ? cat.labelMl : cat.label}</span>
-          </button>
-        ))}
-      </div>
-    </>
+      <CategoryChipsRail activeCategory={activeCategory} onCategory={onCategory} />
+    </div>
   );
 };
 

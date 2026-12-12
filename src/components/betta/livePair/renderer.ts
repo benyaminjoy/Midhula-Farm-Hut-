@@ -514,17 +514,7 @@ function drawFrame(
   const idxType = useUint32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
   const idxBytes = useUint32 ? 4 : 2;
 
-  // Sort male & female back-to-front so translucent fins alpha-blend cleanly over the farther fish
-  const orderedActors = world.actors.slice().sort((a, b) => {
-    const da = Math.hypot(a.fish.pos[0] - smoothEye[0], a.fish.pos[1] - smoothEye[1], a.fish.pos[2] - smoothEye[2]);
-    const db = Math.hypot(b.fish.pos[0] - smoothEye[0], b.fish.pos[1] - smoothEye[1], b.fish.pos[2] - smoothEye[2]);
-    return db - da;
-  });
-
-  for (let i = 0; i < orderedActors.length; i++) {
-    const drawMotes = i === orderedActors.length - 1 ? moteLimit : 0;
-    drawActorPass(gpu, world, orderedActors[i], smoothEye, drawMotes, idxType, idxBytes);
-  }
+  drawActorPass(gpu, world, world.actor, smoothEye, moteLimit, idxType, idxBytes);
 }
 
 function populateGpuResources(
@@ -756,7 +746,6 @@ function createLoopController(
     if (!opts.onDebugUpdate || (!force && now - lastDebugT < 450)) return;
     lastDebugT = now;
     const snap = buildFishDebugSnapshot(world.actor);
-    const femaleSnap = buildFishDebugSnapshot(world.female);
     opts.onDebugUpdate({
       tier: perf.cfg.tier,
       fps: fpsMonitor.getFps(),
@@ -770,7 +759,6 @@ function createLoopController(
       speedBls: snap.speedBls,
       avgSpeedBls: snap.avgSpeedBls,
       betta: snap,
-      female: femaleSnap,
     });
   };
 

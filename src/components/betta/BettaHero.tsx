@@ -33,11 +33,6 @@ const BettaDebugHud: React.FC<{ info: BettaDebugInfo | null }> = ({ info }) => {
         <div className="text-cyan-300/80">
           next: {info.nextQueue[0]} &rarr; {info.nextQueue[1]}
         </div>
-        {info.female && (
-          <div className="mt-1 border-t border-cyan-400/15 pt-1 text-pink-200/90">
-            female: {info.female.action} ({info.female.timeLeft.toFixed(1)}s) | {info.female.mood}
-          </div>
-        )}
       </div>
     </div>
   );

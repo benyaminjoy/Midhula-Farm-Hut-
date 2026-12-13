@@ -37,6 +37,9 @@
   --font-accent: 'Chakra Petch', 'Hanken Grotesk', sans-serif;
   --font-ml-display: 'Manjari', 'Noto Sans Malayalam', sans-serif;
   --font-ml: 'Noto Sans Malayalam', 'Hanken Grotesk', system-ui, sans-serif;
+
+  /* Mobile fixed bottom bar clearance (measured dynamically via ResizeObserver) */
+  --bottom-bar-h: 0px;
 }
 
 @font-face {
@@ -199,6 +202,26 @@ html[lang='ml'] .label-text {
 
 html, section[id], footer[id], div[id='gallery'] { scroll-margin-top: 64px; }
 html { scroll-padding-top: 64px; }
+@media (max-width: 767.98px) {
+  html {
+    scroll-padding-bottom: calc(var(--bottom-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  body,
+  main#main-content > section:last-of-type {
+    padding-bottom: calc(var(--bottom-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  input,
+  textarea,
+  select,
+  button,
+  a,
+  summary,
+  [role='button'],
+  [role='combobox'],
+  [tabindex]:not([tabindex='-1']) {
+    scroll-margin-bottom: calc(var(--bottom-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+}
 @media (min-width: 768px) {
   html { scroll-padding-top: 84px; }
   section[id], footer[id], div[id='gallery'] { scroll-margin-top: 84px; }

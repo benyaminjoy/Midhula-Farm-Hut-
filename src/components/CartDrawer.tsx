@@ -174,7 +174,7 @@ const CartFooter: React.FC<{
 
   return (
     <div
-      className="sticky bottom-0 px-5 pt-4 border-t border-[#3A3A3F] bg-[#151516] space-y-2.5"
+      className="shrink-0 sticky bottom-0 px-5 pt-4 [@media(max-height:460px)]:pt-2.5 border-t border-[#3A3A3F] bg-[#151516] space-y-2.5 [@media(max-height:460px)]:space-y-1.5"
       style={{ paddingBottom: 'max(1rem, calc(env(safe-area-inset-bottom) + 0.75rem))' }}
     >
       {subtotal !== null && (
@@ -268,7 +268,7 @@ const CartDrawerHeader: React.FC<{
 }> = ({ cartCount, lang, closeBtnRef, onClose }) => {
   const { t } = useStore();
   return (
-    <div className="px-5 py-4 border-b border-[#2A2A2E] flex items-start justify-between gap-3">
+    <div className="shrink-0 px-5 py-4 [@media(max-height:460px)]:py-2.5 border-b border-[#2A2A2E] flex items-start justify-between gap-3">
       <div>
         <h2 id="cart-drawer-title" className="text-lg font-bold text-[#F4F4F6] flex items-center gap-2">
           <ShoppingBag className="w-5 h-5 text-[#FF5EBB]" />

@@ -14,7 +14,7 @@ const BackToTopButton: React.FC<{ showTop: boolean; lang: string; onClick: () =>
     type="button"
     onClick={onClick}
     aria-label={lang === 'ml' ? 'മുകളിലേക്ക് പോകുക' : 'Back to top'}
-    className={`hidden md:inline-flex fixed right-6 bottom-20 md:bottom-24 z-40 w-11 h-11 rounded-full bg-[#1E1E20]/95 border border-[#3A3A3F] hover:border-[#D61F93] text-[#F4F4F6] hover:text-[#FF5EBB] shadow-[0_8px_22px_rgba(0,0,0,0.55)] items-center justify-center transition-all duration-200 cursor-pointer ${
+    className={`hidden md:inline-flex fixed right-6 bottom-[calc(var(--bottom-bar-h,0px)+env(safe-area-inset-bottom,0px)+16px)] md:bottom-24 z-40 w-11 h-11 rounded-full bg-[#1E1E20]/95 border border-[#3A3A3F] hover:border-[#D61F93] text-[#F4F4F6] hover:text-[#FF5EBB] shadow-[0_8px_22px_rgba(0,0,0,0.55)] items-center justify-center transition-all duration-200 cursor-pointer ${
       showTop ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'
     }`}
   >
@@ -121,7 +121,6 @@ export const Footer: React.FC = () => {
           <FooterBottomBar isMl={isMl} />
         </div>
       </footer>
-      <div aria-hidden="true" className="h-[68px] md:hidden bg-[#0C0C0D]" />
       <BackToTopButton showTop={showTop} lang={lang} onClick={scrollTop} />
     </>
   );
